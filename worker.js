@@ -1,5 +1,6 @@
 // Serves the static site from ./public. www redirects to the apex, as Vercel did.
 const APEX = "isjoebidenalive.com";
+const HOSTS = new Set([APEX, `www.${APEX}`]);
 
 // Vercel's plain-text 404 (its trailing request id is per-request and omitted).
 const NOT_FOUND = "The page could not be found\n\nNOT_FOUND\n\n";
@@ -7,6 +8,12 @@ const NOT_FOUND = "The page could not be found\n\nNOT_FOUND\n\n";
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    // Vercel sent plain HTTP to HTTPS with 308. Done here because the zone
+    // redirect rule does not run ahead of a Worker route on every request.
+    if (url.protocol === "http:" && HOSTS.has(url.hostname)) {
+      url.protocol = "https:";
+      return Response.redirect(url.href, 308);
+    }
     if (url.hostname === `www.${APEX}`) {
       return Response.redirect(`https://${APEX}${url.pathname}${url.search}`, 308);
     }
